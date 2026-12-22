@@ -40,6 +40,7 @@ npm test                   # all tests, no keys needed
 npm run talk               # practise a call by typing (uses your Anthropic key only)
 npm run check              # six whole calls against a pretend caller, checked (a few pence)
 npm run speed              # time to first word, with thinking on and off (about a penny)
+npm run live               # the whole thing: server, ngrok, Twilio webhook, then it rings you
 npm run dev                # start the server, then: ngrok http 8080
 npm run ring-me            # the agent rings your mobile
 ```

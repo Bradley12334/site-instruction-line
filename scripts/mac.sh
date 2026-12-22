@@ -1,7 +1,8 @@
 #!/bin/bash
 # One line install for a Mac (also updates an existing copy, keeping your .env):
 #   bash -c "$(curl -fsSL https://raw.githubusercontent.com/Bradley12334/site-instruction-line/main/scripts/mac.sh)"
-# Add  _ all  to the end to be asked for every key, not just Anthropic, or  _ speed  to time it.
+# Add  _ all  to the end to be asked for every key, not just Anthropic, _ speed  to time it,
+# or  _ live  for a real phone call.
 set -e
 DIR="$HOME/site-instruction-line"
 REPO="Bradley12334/site-instruction-line"
@@ -19,6 +20,9 @@ curl -fsSL "https://codeload.github.com/$REPO/tar.gz/refs/heads/main" | tar -xz 
 cd "$DIR"
 if [ "${1:-talk}" = "all" ]; then
   bash scripts/setup.sh
+elif [ "$1" = "live" ]; then
+  bash scripts/setup.sh live
+  npm run --silent live
 else
   bash scripts/setup.sh talk
   npm run --silent "${1:-talk}"
