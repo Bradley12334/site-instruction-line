@@ -94,6 +94,8 @@ export async function runTurn(session, text, deps) {
     stream.on("text", (t) => {
       if (controller.signal.aborted) return;
       if (firstTokenMs === null) firstTokenMs = Date.now() - turnStart;
+      // Keep "one moment." and the sentence after a tool from running together.
+      if (!spokenThisStep && /\S$/.test(spokenThisTurn) && /^\S/.test(t)) t = ` ${t}`;
       spokenThisStep += t;
       send({ type: "text", token: t, last: false });
     });

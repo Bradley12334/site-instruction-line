@@ -43,6 +43,7 @@ test("streams text, saves details and closes the turn", async () => {
   assert.equal(marks.length, 1);
   assert.equal(second.output_config.effort, "low");
   assert.equal(second.model, "claude-haiku-5-5");
+  assert.deepEqual(second.thinking, { type: "disabled" });
 });
 
 test("submit is refused until the required details are in", async () => {
@@ -143,6 +144,7 @@ test("one tool per reply, so the model sees the reference before saying goodbye"
   assert.equal(resultSeen.type, "tool_result");
   assert.equal(JSON.parse(resultSeen.content).spoken_reference, "S I zero zero zero one");
   assert.equal(t.session.ending, "submitted");
+  assert.match(t.sent.map((m) => m.token).join(""), /one moment\. Your reference/);
 });
 
 test("greeting says it's automated and the prompts never give an example reference", async () => {

@@ -12,7 +12,9 @@ export const config = {
   anthropicKey: env.ANTHROPIC_API_KEY,
   model: env.AGENT_MODEL || "claude-haiku-5-5",
   effort: env.AGENT_EFFORT || "low",
-  thinking: env.AGENT_THINKING || "", // "off" turns thinking off; compare with npm run speed
+  // Off by default: npm run speed gave a median first word of 659 ms off, 1620 ms on (22 Dec 2026,
+  // 3 scripted calls each way, all details saved both ways). Set AGENT_THINKING=on to switch back.
+  thinking: env.AGENT_THINKING || "off",
 
   twilioSid: env.TWILIO_ACCOUNT_SID,
   twilioToken: env.TWILIO_AUTH_TOKEN,

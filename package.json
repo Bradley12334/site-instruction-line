@@ -10,6 +10,7 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "talk": "node scripts/talk.js",
+    "check": "node scripts/check.js",
     "speed": "node scripts/speed.js",
     "ring-me": "node scripts/ring-me.js",
     "test": "node --test test/*.test.js"
