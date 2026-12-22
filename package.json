@@ -1,0 +1,25 @@
+{
+  "name": "site-instruction-line",
+  "version": "0.1.0",
+  "description": "A phone line that takes down verbal site instructions, reads them back, rings the site manager to confirm and emails a written confirmation. Twilio Conversation Relay + Claude.",
+  "type": "module",
+  "main": "src/server.js",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "talk": "node scripts/talk.js",
+    "ring-me": "node scripts/ring-me.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
+    "@fastify/formbody": "^9.0.2",
+    "@fastify/websocket": "^11.3.8",
+    "@supabase/supabase-js": "^2.120.1",
+    "dotenv": "^16.4.7",
+    "fastify": "^5.12.10",
+    "twilio": "^6.4.1"
+  }
+}
