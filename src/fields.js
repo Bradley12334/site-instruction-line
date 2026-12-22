@@ -15,7 +15,7 @@ export const FIELDS = [
   { key: "labour", label: "Labour", ask: "people and time, e.g. '2 operatives for 1 day'" },
   { key: "materials", label: "Materials", ask: "materials and quantities" },
   { key: "plant", label: "Plant", ask: "plant or equipment, if any" },
-  { key: "delay", label: "Delay", ask: "any delay or knock on effect to their programme; 'none' if none" },
+  { key: "delay", label: "Delay", ask: "any delay or knock on effect to their programme; 'none' only if they are sure, otherwise keep the doubt in their words, e.g. 'probably none'" },
   { key: "manager_name", label: "Site manager", ask: "the site manager who should confirm it" },
 ];
 

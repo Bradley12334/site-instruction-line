@@ -10,6 +10,9 @@ const full = { caller_name: "Dave", caller_company: "Brightside", given_by_name:
   description: "Box in riser", location_level: "Level 3", location_area: "Core B", labour: "2 operatives 1 day",
   materials: "12 boards", delay: "none", manager_name: "Sarah" };
 
+// As if the caller has already spoken once and heard everything in `full` read back.
+const alreadyReadBack = (t) => t.session.transcript.push({ who: "caller", text: "..." }, { who: "agent", text: "Box in riser, core B, level three, two operatives for a day, twelve boards. All correct?" });
+
 async function setup(script) {
   const store = _memoryStore();
   const rec = await store.create({ caller_phone: "+447700900123" });
@@ -57,6 +60,7 @@ test("submit is refused until the required details are in", async () => {
 test("submit works with everything in, and gives a spoken reference", async () => {
   const t = await setup([{ text: "Great.", tools: [{ name: "submit_instruction" }] }, { text: "" }]);
   await t.store.update(t.rec.id, full);
+  alreadyReadBack(t);
   await runTurn(t.session, "yes", t.deps);
   const rec = await t.store.get(t.rec.id);
   assert.equal(rec.status, "awaiting_confirmation");
@@ -67,6 +71,7 @@ test("submit works with everything in, and gives a spoken reference", async () =
 
 test("end_call stops the loop after the goodbye", async () => {
   const t = await setup([{ text: "Bye now.", tools: [{ name: "end_call", input: { reason: "submitted" } }] }, { text: "SHOULD NOT RUN" }]);
+  alreadyReadBack(t);
   await runTurn(t.session, "cheers", t.deps);
   assert.equal(t.session.ending, "submitted");
   assert.equal(t.client.calls.length, 1);
@@ -138,6 +143,7 @@ test("one tool per reply, so the model sees the reference before saying goodbye"
     { text: "Your reference is S I zero zero zero one. Bye.", tools: [{ name: "end_call", input: { reason: "submitted" } }] },
   ]);
   await t.store.update(t.rec.id, full);
+  alreadyReadBack(t);
   await handlePrompt(t.session, "yes that's all right", t.deps);
   assert.deepEqual(t.client.calls[0].tool_choice, { type: "auto", disable_parallel_tool_use: true });
   const resultSeen = t.client.calls[1].messages.at(-1).content[0];
@@ -191,4 +197,58 @@ test("the call's date goes in the first message only, in UK time, and not in the
   assert.equal(all.match(/This call started on/g).length, 1);
   assert.match(t.client.calls[0].messages[0].content[0].text, /This call started on/);
   assert.ok(!t.client.calls[0].system[0].text.includes("This call started on"));
+});
+
+test("numbers match however they are said", async () => {
+  const { numbersIn, notHeard } = await import("../src/heard.js");
+  for (const [say, n] of [["fourteen sheets", "14"], ["twenty-five metres", "25"], ["RFI one one two", "112"], ["one hundred and twelve", "112"], ["A two oh one", "201"], ["drawing A-201", "201"]]) assert.ok(numbersIn(say).all.has(n), say);
+  const rec = { drawing_ref: "RFI 112 (caller thinks)", labour: "2 operatives for 1 day", materials: "30 metres of cable, 8 back boxes", plant: "none", delay: "Painters back 1 day", location_level: "Level two" };
+  assert.deepEqual(notHeard(rec, "Level two. Two operatives for a day, thirty metres and eight back boxes. It pushes the painters back a day."), ["drawing_ref"]);
+});
+
+test("submit is sent back once if a saved detail was never said aloud", async () => {
+  const t = await setup([
+    { text: "Box in riser, core B, level three, two operatives, twelve boards. All correct?" },
+    { text: "Thanks.", tools: [{ name: "submit_instruction" }] }, { text: "And RFI one one two, is that right?" },
+    { text: "Thanks.", tools: [{ name: "submit_instruction" }] }, { text: "Bye." },
+  ]);
+  await t.store.update(t.rec.id, { ...full, drawing_ref: "RFI 112" });
+  await runTurn(t.session, "that's it", t.deps);
+  await runTurn(t.session, "yes", t.deps);
+  assert.equal((await t.store.get(t.rec.id)).status, "taking_details");
+  await runTurn(t.session, "yes", t.deps);
+  assert.equal((await t.store.get(t.rec.id)).status, "awaiting_confirmation");
+});
+
+test("a manager's change is only recorded after they agree to it, and blanks wipe nothing", async () => {
+  const { MANAGER_TOOLS } = await import("../src/tools.js");
+  const change = { name: "record_decision", input: { outcome: "confirmed_with_changes", changes: "7 boards", updated_fields: { materials: "7 boards", caller_name: "Dave", site_name: "", plant: " " } } };
+  const t = await setup([
+    { text: "Twelve boards. Can you confirm that, change it, or reject it?" },
+    { text: "So seven boards. Recording that now.", tools: [change] }, { text: "Is that right?" },
+    { text: "Thanks.", tools: [change] }, { text: "Bye.", tools: [{ name: "end_call", input: { reason: "done" } }] },
+  ]);
+  Object.assign(t.session, { role: "manager", tools: MANAGER_TOOLS });
+  await t.store.update(t.rec.id, { ...full, site_name: "Kings Wharf", plant: "tower", status: "calling_manager" });
+  await runTurn(t.session, "go on", t.deps);
+  await runTurn(t.session, "seven boards", t.deps);
+  assert.equal((await t.store.get(t.rec.id)).status, "calling_manager");
+  await runTurn(t.session, "yes", t.deps);
+  const rec = await t.store.get(t.rec.id);
+  assert.equal(rec.status, "confirmed_with_changes");
+  assert.equal(rec.site_name, "Kings Wharf");
+  assert.equal(rec.plant, "tower");
+  assert.deepEqual(rec.original_details, { materials: "12 boards" });
+  assert.equal(t.session.ending, "done");
+});
+
+test("the agent can't hang up on its own question or on a first reply", async () => {
+  const end = { name: "end_call", input: { reason: "not a site instruction" } };
+  const t = await setup([{ text: "This line is for site instructions.", tools: [end] }, { text: "" }, { text: "Do you have one?", tools: [end] }, { text: "" }, { text: "Bye.", tools: [end] }]);
+  await runTurn(t.session, "a pizza please", t.deps);
+  assert.equal(t.session.ending, null);
+  await runTurn(t.session, "sorry", t.deps);
+  assert.equal(t.session.ending, null);
+  await runTurn(t.session, "no", t.deps);
+  assert.ok(t.session.ending);
 });

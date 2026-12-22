@@ -1,4 +1,5 @@
 import { FIELDS, FIELD_KEYS, REQUIRED, ASK_ONCE } from "./fields.js";
+import { notHeard, agentSpeech } from "./heard.js";
 
 const detailProps = Object.fromEntries(FIELDS.map((f) => [f.key, { type: "string", description: f.ask }]));
 
@@ -70,6 +71,11 @@ export const handlers = {
     const rec = await store.get(session.instructionId);
     const missing = REQUIRED.filter((k) => !rec[k]);
     if (missing.length) return { error: `Not submitted. Still needed: ${missing.join(", ")}` };
+    const unheard = notHeard(rec, agentSpeech(session));
+    if (unheard.length && !session.readBackNudged) {
+      session.readBackNudged = true; // ask once only, so a call can never get stuck here
+      return { error: `Not submitted. The caller has not heard you say: ${unheard.map((k) => `${k} (${rec[k]})`).join("; ")}. Read that out, ask if it's right, and submit once they say yes.` };
+    }
     await store.update(session.instructionId, { status: "awaiting_confirmation", readback_confirmed: true });
     await store.event(session.instructionId, "submitted", {});
     return { reference: rec.ref, spoken_reference: spellRef(rec.ref), next: "Tell the caller you'll ring the site manager and email a written confirmation." };
@@ -82,7 +88,23 @@ export const handlers = {
     const patch = { manager_outcome: outcome, status: outcome };
     if (input.changes) patch.manager_changes = String(input.changes).slice(0, 1000);
     if (input.reason) patch.manager_reason = String(input.reason).slice(0, 1000);
-    const updates = clean(input.updated_fields, FIELD_KEYS);
+    // Only what really changed: blanks and repeats of the saved value are ignored.
+    const updates = Object.fromEntries(Object.entries(clean(input.updated_fields, FIELD_KEYS)).filter(([k, v]) => v !== rec[k]));
+    if (outcome === "confirmed_with_changes" && !session.changesNudged) {
+      // The manager must have been asked about the changed version, and answered, before it is recorded.
+      const asked = session.transcript.filter((t) => t.who === "agent").at(-1)?.text || "";
+      if (!asked.includes("?") || /reject/i.test(asked) || notHeard(updates, asked).length) {
+        session.changesNudged = true;
+        return { error: "Not recorded. They have not agreed to the changed version yet. If you have not just read the changes back, do it now. Ask \"Is that right?\", stop, and record it after they say yes." };
+      }
+    }
+    if (outcome === "confirmed" && !session.readBackNudged) {
+      const unheard = notHeard(rec, agentSpeech(session));
+      if (unheard.length) {
+        session.readBackNudged = true;
+        return { error: `Not recorded. They have not heard you say: ${unheard.map((k) => `${k} (${rec[k]})`).join("; ")}. Read that out and ask if it's right.` };
+      }
+    }
     if (Object.keys(updates).length) {
       patch.original_details = Object.fromEntries(Object.keys(updates).map((k) => [k, rec[k] ?? null]));
       Object.assign(patch, updates);
@@ -93,6 +115,8 @@ export const handlers = {
   },
 
   async end_call(input, { session, onEnd }) {
+    const firstTurn = session.role === "caller" && session.transcript.filter((t) => t.who === "caller").length < 2;
+    if (/\?\s*$/.test(session.spokenNow || "") || firstTurn) return { error: "Not ended. Let them answer first, then say goodbye and end the call." };
     session.ending = input?.reason || "ended";
     onEnd?.(session.ending);
     return { ok: true };

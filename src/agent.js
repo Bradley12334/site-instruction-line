@@ -73,6 +73,7 @@ export async function runTurn(session, text, deps) {
   const turnStart = Date.now();
   let firstTokenMs = null;
   let spokenThisTurn = "";
+  session.spokenNow = "";
 
   for (let step = 0; step < MAX_STEPS; step++) {
     let spokenThisStep = "";
@@ -116,6 +117,7 @@ export async function runTurn(session, text, deps) {
     }
 
     spokenThisTurn += spokenThisStep;
+    session.spokenNow = spokenThisTurn;
     if (msg.content.length) session.conversation.push({ role: "assistant", content: msg.content });
 
     if (msg.stop_reason === "refusal") break;
@@ -141,6 +143,7 @@ export async function runTurn(session, text, deps) {
 
   send({ type: "text", token: "", last: true });
   if (spokenThisTurn) session.transcript.push({ who: "agent", text: spokenThisTurn, at: new Date().toISOString() });
+  session.spokenNow = "";
   if (session.controller === controller) session.controller = null;
   log("turn done", { firstTokenMs, totalMs: Date.now() - turnStart });
   return { firstTokenMs, spoken: spokenThisTurn };
