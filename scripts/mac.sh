@@ -1,7 +1,7 @@
 #!/bin/bash
 # One line install for a Mac (also updates an existing copy, keeping your .env):
 #   bash -c "$(curl -fsSL https://raw.githubusercontent.com/Bradley12334/site-instruction-line/main/scripts/mac.sh)"
-# Add  _ all  to the end to be asked for every key, not just Anthropic.
+# Add  _ all  to the end to be asked for every key, not just Anthropic, or  _ speed  to time it.
 set -e
 DIR="$HOME/site-instruction-line"
 REPO="Bradley12334/site-instruction-line"
@@ -21,5 +21,5 @@ if [ "${1:-talk}" = "all" ]; then
   bash scripts/setup.sh
 else
   bash scripts/setup.sh talk
-  npm run --silent talk
+  npm run --silent "${1:-talk}"
 fi

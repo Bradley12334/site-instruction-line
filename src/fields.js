@@ -7,7 +7,7 @@ export const FIELDS = [
   { key: "site_name", label: "Site", ask: "the site or project name" },
   { key: "given_by_name", label: "Instruction given by", ask: "who gave the instruction" },
   { key: "given_by_role", label: "Their role", ask: "that person's role, e.g. site manager, M and E coordinator" },
-  { key: "given_at", label: "When given", ask: "when the instruction was given, as the caller said it, e.g. 'today about 9am'" },
+  { key: "given_at", label: "When given", ask: "the calendar date and time it was given, worked out from today's date, then the caller's own words, in the form 'weekday day month year, about time (said: their words)'. In British English half nine means 9:30" },
   { key: "description", label: "Instruction", ask: "what they were told to do, in plain words" },
   { key: "location_level", label: "Level", ask: "floor or level" },
   { key: "location_area", label: "Area", ask: "area, room, grid line or zone" },
@@ -26,6 +26,9 @@ export const REQUIRED = [
   "caller_name", "caller_company", "given_by_name", "given_at",
   "description", "location_level", "location_area", "labour", "materials", "delay", "manager_name",
 ];
+
+// Not needed to submit, but the agent should ask about each once: they matter when the claim is valued.
+export const ASK_ONCE = ["site_name", "drawing_ref", "plant"];
 
 export const STATUS = {
   taking_details: "Taking details",

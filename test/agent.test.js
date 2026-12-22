@@ -36,6 +36,7 @@ test("streams text, saves details and closes the turn", async () => {
   const roles = t.session.conversation.map((m) => m.role);
   assert.deepEqual(roles, ["user", "assistant", "user"]);
   assert.equal(t.session.conversation[2].content[0].type, "tool_result");
+  await runTurn(t.session, "Sarah", t.deps);
   // second request carried exactly one cache breakpoint in messages
   const second = t.client.calls[1];
   const marks = second.messages.flatMap((m) => m.content).filter((b) => b.cache_control);
@@ -158,4 +159,34 @@ test("the manager prompt asks for every detail and for knock on quantity changes
   assert.match(MANAGER_SYSTEM, /changes the labour, materials, plant or delay/);
   const text = recordForPrompt({ ref: "SI-0001", drawing_ref: "A-201", plant: "tower", location_area: "core B, grid line 7", materials: "14 sheets, metal stud" });
   for (const s of ["A-201", "tower", "grid line 7", "metal stud"]) assert.ok(text.includes(s), s);
+});
+
+test("once the question is asked and the save works, there is no second model call", async () => {
+  const { historyProblems } = await import("./helpers.js");
+  const t = await setup([
+    { text: "Thanks Dave. Who gave it?", tools: [{ name: "save_details", input: { caller_name: "Dave" } }] },
+    { text: "What did Sarah ask for?", tools: [{ name: "save_details", input: { given_by_name: "Sarah" } }] },
+    { text: "Got it.", tools: [{ name: "save_details", input: { description: "Box in riser" } }] },
+    { text: "Where was that?" },
+  ]);
+  await handlePrompt(t.session, "It's Dave", t.deps);
+  assert.equal(t.client.calls.length, 1);
+  await handlePrompt(t.session, "Sarah", t.deps);
+  assert.equal(t.client.calls.length, 2);
+  // no question asked yet, so the model is asked to carry on rather than leave silence
+  await handlePrompt(t.session, "Box in the riser", t.deps);
+  assert.equal(t.client.calls.length, 4);
+  assert.deepEqual(historyProblems(t.session.conversation), []);
+});
+
+test("the call's date goes in the first message only, in UK time, and not in the system prompt", async () => {
+  const { todayNote } = await import("../src/prompts.js");
+  assert.match(todayNote(new Date("2026-07-01T23:30:00Z")), /Thursday,? 2 July 2026.*00:30/);
+  const t = await setup([{ text: "Hi?" }, { text: "And?" }]);
+  await runTurn(t.session, "one", t.deps);
+  await runTurn(t.session, "two", t.deps);
+  const all = JSON.stringify(t.client.calls[1].messages);
+  assert.equal(all.match(/This call started on/g).length, 1);
+  assert.match(t.client.calls[0].messages[0].content[0].text, /This call started on/);
+  assert.ok(!t.client.calls[0].system[0].text.includes("This call started on"));
 });

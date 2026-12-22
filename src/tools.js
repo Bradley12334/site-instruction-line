@@ -1,4 +1,4 @@
-import { FIELDS, FIELD_KEYS, REQUIRED } from "./fields.js";
+import { FIELDS, FIELD_KEYS, REQUIRED, ASK_ONCE } from "./fields.js";
 
 const detailProps = Object.fromEntries(FIELDS.map((f) => [f.key, { type: "string", description: f.ask }]));
 
@@ -63,7 +63,7 @@ export const handlers = {
     const rec = await store.update(session.instructionId, patch);
     await store.event(session.instructionId, "details_saved", patch);
     const missing = REQUIRED.filter((k) => !rec[k]);
-    return { saved: Object.keys(patch), still_needed: missing };
+    return { saved: Object.keys(patch), still_needed: missing, optional_blank: ASK_ONCE.filter((k) => !rec[k]) };
   },
 
   async submit_instruction(_input, { session, store }) {

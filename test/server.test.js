@@ -47,9 +47,7 @@ test("WebSocket without a signature is refused", async () => {
 test("a whole caller call: setup, details, submit, hang up, then the manager is rung", async () => {
   script.push(
     { text: "Thanks Dave. Who gave you the instruction?", tools: [{ name: "save_details", input: { caller_name: "Dave", caller_company: "Brightside Interiors" } }] },
-    { text: "" },
     { text: "Got it, so that's all correct? ", tools: [{ name: "save_details", input: { given_by_name: "Sarah Khan", given_at: "today 9am", description: "Box in the riser", location_level: "Level 3", location_area: "Core B", labour: "2 operatives for 1 day", materials: "12 fire boards", delay: "none", manager_name: "Sarah Khan" } }] },
-    { text: "" },
     { text: "Thanks, one moment.", tools: [{ name: "submit_instruction" }] },
     { text: "I'll ring Sarah now. Your reference is S I zero zero zero one. Goodbye.", tools: [{ name: "end_call", input: { reason: "submitted" } }] },
   );

@@ -12,6 +12,7 @@ export const config = {
   anthropicKey: env.ANTHROPIC_API_KEY,
   model: env.AGENT_MODEL || "claude-haiku-5-5",
   effort: env.AGENT_EFFORT || "low",
+  thinking: env.AGENT_THINKING || "", // "off" turns thinking off; compare with npm run speed
 
   twilioSid: env.TWILIO_ACCOUNT_SID,
   twilioToken: env.TWILIO_AUTH_TOKEN,

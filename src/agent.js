@@ -3,6 +3,7 @@
 // which keeps prompt caching and Claude's thinking blocks valid.
 import { config } from "./config.js";
 import { handlers } from "./tools.js";
+import { todayNote } from "./prompts.js";
 
 const MAX_STEPS = 5; // model calls per caller turn (text, tool, text...)
 
@@ -10,7 +11,7 @@ export function newSession({ role, instructionId, system, tools, startedAt = Dat
   return {
     role, instructionId, system, tools, startedAt,
     conversation: [], transcript: [],
-    controller: null, pendingNotes: [], ending: null, timeWarned: false,
+    controller: null, pendingNotes: [todayNote(new Date(startedAt))], ending: null, timeWarned: false,
     queue: Promise.resolve(),
   };
 }
@@ -86,6 +87,7 @@ export async function runTurn(session, text, deps) {
         tool_choice: { type: "auto", disable_parallel_tool_use: true },
         messages: withCacheBreakpoint(session.conversation),
         output_config: { effort: config.effort },
+        ...((session.thinking ?? config.thinking) === "off" ? { thinking: { type: "disabled" } } : {}),
       },
       { signal: controller.signal },
     );
@@ -130,6 +132,9 @@ export async function runTurn(session, text, deps) {
     session.conversation.push({ role: "user", content: results });
     if (controller.signal.aborted) return { aborted: true };
     if (session.ending) break; // goodbye already said; don't ask the model for more
+    // The question is already asked and the save worked, so there is nothing left to say.
+    // The model sees the result with the caller's next words.
+    if (spokenThisStep.includes("?") && toolUses.every((t) => t.name === "save_details") && !results.some((r) => r.is_error)) break;
   }
 
   send({ type: "text", token: "", last: true });
