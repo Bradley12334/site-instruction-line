@@ -124,6 +124,13 @@ export async function runTurn(session, text, deps) {
     const toolUses = msg.content.filter((b) => b.type === "tool_use");
     if (!toolUses.length || msg.stop_reason === "max_tokens") break;
 
+    // Submitting and recording need a second model call. If nothing has been said yet, fill the gap.
+    if (!spokenThisTurn.trim() && toolUses.some((t) => ["submit_instruction", "record_decision"].includes(t.name))) {
+      firstTokenMs ??= Date.now() - turnStart;
+      spokenThisTurn = session.spokenNow = "Thanks, one moment.";
+      send({ type: "text", token: spokenThisTurn, last: false });
+    }
+
     // Run every tool the model asked for and answer them all in one message.
     const results = await Promise.all(toolUses.map(async (tu) => {
       const fn = handlers[tu.name];

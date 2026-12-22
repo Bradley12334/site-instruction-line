@@ -6,7 +6,7 @@ import { newSession, runTurn, handlePrompt, noteInterruption } from "../src/agen
 import { CALLER_SYSTEM } from "../src/prompts.js";
 import { CALLER_TOOLS, spellRef } from "../src/tools.js";
 
-const full = { caller_name: "Dave", caller_company: "Brightside", given_by_name: "Sarah", given_at: "today 9am",
+const full = { caller_name: "Dave", caller_company: "Brightside", given_by_name: "Sarah", given_at: "Tuesday 22 December 2026, about 9am",
   description: "Box in riser", location_level: "Level 3", location_area: "Core B", labour: "2 operatives 1 day",
   materials: "12 boards", delay: "none", manager_name: "Sarah" };
 
@@ -251,4 +251,25 @@ test("the agent can't hang up on its own question or on a first reply", async ()
   assert.equal(t.session.ending, null);
   await runTurn(t.session, "no", t.deps);
   assert.ok(t.session.ending);
+});
+
+test("the year is added when the model leaves it off", async () => {
+  const { withYear, hasDate } = await import("../src/dates.js");
+  const now = new Date("2027-01-05T12:00:00Z");
+  assert.equal(withYear("Tuesday 22 December, about 9:30 (said: this morning)", now), "Tuesday 22 December 2026, about 9:30 (said: this morning)");
+  assert.equal(withYear("Monday the 4th of January, 2pm", now), "Monday the 4 January 2027, 2pm");
+  assert.equal(withYear("Monday 21 December 2026, mid-morning", now), "Monday 21 December 2026, mid-morning");
+  assert.equal(hasDate("today about half nine"), false);
+  const t = await setup([{ text: "And where?", tools: [{ name: "save_details", input: { given_at: "Tuesday 1 July, 9am" } }] }]);
+  await runTurn(t.session, "x", t.deps);
+  assert.match((await t.store.get(t.rec.id)).given_at, /1 July 20\d\d, 9am/);
+});
+
+test("a silent submit is covered with a short filler", async () => {
+  const t = await setup([{ text: "", tools: [{ name: "submit_instruction" }] }, { text: "Your reference is ready." }]);
+  await t.store.update(t.rec.id, full);
+  alreadyReadBack(t);
+  const r = await runTurn(t.session, "yes", t.deps);
+  assert.equal(t.sent.map((m) => m.token).join(""), "Thanks, one moment. Your reference is ready.");
+  assert.ok(r.firstTokenMs != null);
 });

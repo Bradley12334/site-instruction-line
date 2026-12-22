@@ -1,5 +1,6 @@
 import { FIELDS, FIELD_KEYS, REQUIRED, ASK_ONCE } from "./fields.js";
 import { notHeard, agentSpeech } from "./heard.js";
+import { withYear, hasDate } from "./dates.js";
 
 const detailProps = Object.fromEntries(FIELDS.map((f) => [f.key, { type: "string", description: f.ask }]));
 
@@ -38,7 +39,7 @@ export const MANAGER_TOOLS = [
         outcome: { type: "string", enum: ["confirmed", "confirmed_with_changes", "disputed", "no_answer"] },
         changes: { type: "string", description: "For confirmed_with_changes: what changed, in plain words" },
         reason: { type: "string", description: "For disputed or no_answer: why" },
-        updated_fields: { type: "object", properties: detailProps, additionalProperties: false, description: "For confirmed_with_changes: the corrected fields" },
+        updated_fields: { type: "object", properties: detailProps, additionalProperties: false, description: "For confirmed_with_changes: only the fields whose value is now different. Leave out every other field" },
       },
       required: ["outcome"],
       additionalProperties: false,
@@ -53,6 +54,7 @@ function clean(input, keys) {
     const v = input?.[k];
     if (typeof v === "string" && v.trim()) out[k] = v.trim().slice(0, 500);
   }
+  if (out.given_at) out.given_at = withYear(out.given_at);
   return out;
 }
 
@@ -71,6 +73,10 @@ export const handlers = {
     const rec = await store.get(session.instructionId);
     const missing = REQUIRED.filter((k) => !rec[k]);
     if (missing.length) return { error: `Not submitted. Still needed: ${missing.join(", ")}` };
+    if (!hasDate(rec.given_at) && !session.dateNudged) {
+      session.dateNudged = true;
+      return { error: `Not submitted. given_at (${rec.given_at}) has no calendar date. Work it out from today's date, or ask which day it was, then save given_at again and submit.` };
+    }
     const unheard = notHeard(rec, agentSpeech(session));
     if (unheard.length && !session.readBackNudged) {
       session.readBackNudged = true; // ask once only, so a call can never get stuck here

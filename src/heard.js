@@ -29,7 +29,7 @@ export function numbersIn(text) {
 }
 
 const NOTHING = /^\s*(none|no\b|nil|n\/a|not |unknown|don't know|probably no)/i;
-export const MUST_HEAR = ["location_level", "location_area", "labour", "materials", "plant", "delay", "drawing_ref"];
+export const MUST_HEAR = ["site_name", "location_level", "location_area", "labour", "materials", "plant", "delay", "drawing_ref"];
 
 // Which of these fields have not been said in `speech`?
 export function notHeard(rec, speech, keys = MUST_HEAR) {
